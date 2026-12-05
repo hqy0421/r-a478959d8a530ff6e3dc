@@ -1,4 +1,5 @@
 import { makeLayer } from "../catalog/pack.mjs";
+import { floorTitleOf, hasExplicitFloors, stopFloorId } from "./floor.mjs";
 
 function stroke(context, points) {
   context.beginPath();
@@ -54,15 +55,33 @@ export function drawMap(canvas, session, draft = null) {
     context.lineCap = "round";
     stroke(context, [xy(session.place(leg.from)), xy(session.place(leg.to))]);
   }
-  for (const stop of pack.stops) {
+  const multiFloor = hasExplicitFloors(pack);
+  const floorOrder = new Map(pack.floors?.map((floor, index) => [floor.id, index]) ?? []);
+  // 非当前楼层的围栏先画并淡化；已确认楼层的点位完整绘制，换底图不影响这一筛选。
+  const drawnStops = [...pack.stops].sort((a, b) => {
+    const af = stopFloorId(a, pack) === session.floorId ? 1 : 0;
+    const bf = stopFloorId(b, pack) === session.floorId ? 1 : 0;
+    return af - bf;
+  });
+  for (const stop of drawnStops) {
+    const stopFloor = stopFloorId(stop, pack);
+    const activeFloor = !multiFloor || !session.floorId || stopFloor === session.floorId;
+    const [x, y] = xy(stop.center);
+    context.save();
     context.lineWidth = 2;
-    dot(context, ...xy(stop.center), stop.radius * scale, "#eff8f380", "#39715a");
-    if (stop.legId === cursor?.legId || !cursor) {
-      const [x, y] = xy(stop.center);
+    if (multiFloor && !activeFloor) context.globalAlpha = 0.4;
+    dot(context, x, y, stop.radius * scale, activeFloor ? "#eff8f380" : "#f1e7d280",
+      activeFloor ? "#39715a" : "#9a8a6a");
+    const labelVisible = stop.legId === cursor?.legId || !cursor;
+    if (labelVisible && (activeFloor || !session.floorId)) {
+      const floorIndex = floorOrder.get(stopFloor) ?? 0;
+      const prefix = multiFloor ? `[${floorTitleOf(pack, stopFloor)}] ` : "";
       context.font = "20px system-ui";
-      context.fillStyle = "#204d3f";
-      context.fillText(stop.title, Math.min(x + 13, width - 175), y - stop.radius * scale - 8, 163);
+      context.fillStyle = activeFloor ? "#204d3f" : "#7a6a4d";
+      context.fillText(prefix + stop.title, Math.min(x + 13, width - 190),
+        y - stop.radius * scale - 8 - floorIndex * 21, 190);
     }
+    context.restore();
   }
   for (const place of pack.places) {
     const [x, y] = xy(place);
@@ -82,5 +101,8 @@ export function drawMap(canvas, session, draft = null) {
   }
   context.font = "17px system-ui";
   context.fillStyle = "#2a4a40";
-  context.fillText("北 ↑    方向键移动", 26, 37);
+  const floorHint = multiFloor
+    ? (session.floorId ? `    当前楼层：${floorTitleOf(pack, session.floorId)}` : "    楼层未确认（同坐标多层时需注明）")
+    : "";
+  context.fillText("北 ↑    方向键移动" + floorHint, 26, 37);
 }

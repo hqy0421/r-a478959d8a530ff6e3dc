@@ -13,7 +13,10 @@
   <section class="route" aria-labelledby="exhibit-title">
     <div class="section-head">
       <div><h1 id="exhibit-title"></h1><p id="route-status" aria-live="polite"></p></div>
-      <label>底图<select id="layer"></select></label>
+      <div class="map-controls">
+        <label>底图<select id="layer"></select></label>
+        <label id="floor-field" hidden>楼层<select id="floor"></select></label>
+      </div>
     </div>
     <canvas id="map" width="1000" height="650" tabindex="0" aria-label="展览路线地图，使用方向键模拟行进" aria-describedby="route-status"></canvas>
     <div class="controls">
@@ -22,6 +25,7 @@
         <label>X<input id="gps-x" type="number" step="any" required></label>
         <label>Y<input id="gps-y" type="number" step="any" required></label>
         <label>精度<input id="gps-accuracy" type="number" step="any" value="2" required></label>
+        <label id="gps-floor-field" hidden>报告楼层<select id="gps-floor"></select></label>
         <button>模拟定位</button>
       </form>
     </div>
@@ -40,6 +44,7 @@
       <summary>编排展览脚本</summary>
       <form id="draft-form">
         <label>讲解点<select id="draft-stop"></select></label>
+        <label id="draft-floor-field" hidden>所属楼层<select id="draft-floor"></select></label>
         <label>稿件语言<select id="draft-language"></select></label>
         <div class="coordinates">
           <label>中心 X<input id="draft-x" type="number" step="any" required></label>
@@ -56,6 +61,20 @@
         <label>来路<select id="draft-incoming"></select></label>
         <div id="draft-options"></div>
         <button id="draft-branch-save" type="button" class="secondary">应用到草稿</button>
+      </fieldset>
+      <fieldset id="draft-align">
+        <legend>楼层点位批量对齐</legend>
+        <p class="align-help">勾选上下两层共用投影坐标的点位，把它们成批移到同一坐标；发布时仍会校验围栏覆盖所属路段。</p>
+        <div id="draft-align-list"></div>
+        <div class="coordinates">
+          <label>对齐 X<input id="align-x" type="number" step="any"></label>
+          <label>对齐 Y<input id="align-y" type="number" step="any"></label>
+        </div>
+        <div class="actions">
+          <button id="draft-align-apply" type="button" class="secondary">对齐勾选点位</button>
+          <button id="align-from-cursor" type="button" class="secondary">带入当前走览坐标</button>
+        </div>
+        <p id="draft-align-result" aria-live="polite"></p>
       </fieldset>
       <div class="actions">
         <button id="pack-out" class="secondary">导出展览包</button>

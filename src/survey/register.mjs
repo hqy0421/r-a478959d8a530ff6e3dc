@@ -1,4 +1,5 @@
 import { distance, finitePoint, inMap, projectSegment } from "../site/geometry.mjs";
+import { floorTitleOf, stopFloorId } from "../site/floor.mjs";
 import { boundedText, distinctBy, whole } from "../workbench/storage.mjs";
 
 const maxPoints = 30;
@@ -36,10 +37,13 @@ export function surveyPoint(pack, point) {
   measurements.sort((left, right) => left.offset - right.offset || left.legId.localeCompare(right.legId));
   const stops = pack.stops.map(stop => {
     const centerDistance = distance(location, stop.center);
+    const floorId = stopFloorId(stop, pack);
     return {
       id: stop.id,
       legId: stop.legId,
       title: stop.title,
+      floorId: Array.isArray(pack.floors) ? floorId : null,
+      floorTitle: Array.isArray(pack.floors) ? floorTitleOf(pack, floorId) : null,
       center: { ...stop.center },
       radius: stop.radius,
       clearance: centerDistance - stop.radius,

@@ -1,4 +1,5 @@
 import { endpoint } from "../catalog/pack.mjs";
+import { floorTitleOf, stopFloorId } from "./floor.mjs";
 import { boundedText, distinctBy, whole } from "../workbench/storage.mjs";
 
 const pageSizes = ["two", "four", "eight"];
@@ -22,7 +23,11 @@ export function guideSources(pack) {
     ...kindById("place", pack.places.map(place => ({
       ...place, connections: pack.legs.filter(leg => [leg.from, leg.to].includes(place.id)).map(item => item.title),
     }))),
-    ...kindById("stop", pack.stops.map(stop => ({ ...stop, leg: legs.get(stop.legId).title }))),
+    ...kindById("stop", pack.stops.map(stop => ({
+      ...stop,
+      leg: legs.get(stop.legId).title,
+      floorTitle: Array.isArray(pack.floors) ? floorTitleOf(pack, stopFloorId(stop, pack)) : "",
+    }))),
   ];
 }
 
@@ -41,7 +46,8 @@ export function guideCard(source, languages, primary, allowFallback) {
   if (source.kind === "place") {
     return { ...common, facts: [`地图坐标 ${source.x}, ${source.y}`, ...source.connections], tracks: [] };
   }
-  return { ...common, facts: [source.leg], tracks: languages.map(lang => captionFor(source, lang, primary, allowFallback)) };
+  return { ...common, facts: [source.leg, ...(source.floorTitle ? [source.floorTitle] : [])],
+    tracks: languages.map(lang => captionFor(source, lang, primary, allowFallback)) };
 }
 
 function languageCode(value, optional = false) {

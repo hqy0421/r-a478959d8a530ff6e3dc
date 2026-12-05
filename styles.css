@@ -1,4 +1,5 @@
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 :root{font-family:system-ui,"Microsoft YaHei",sans-serif;color:#172e2a;background:#f2f4ed;line-height:1.5;--green:#225f50;--border:#d6dfd4}
 body{margin:0}
 .masthead{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem max(1rem,calc((100vw - 1380px)/2));background:#153f37;color:#fff}
@@ -30,6 +31,13 @@ canvas{display:block;width:100%;height:auto;border:1px solid var(--border);borde
 input[type=range]{width:100%;accent-color:var(--green);margin:.5rem 0}
 #draft-form{display:grid;gap:.55rem}
 #draft-form + .actions{margin-top:.7rem}
+.map-controls{display:flex;flex-wrap:wrap;gap:.55rem;justify-content:flex-end}
+.map-controls label{min-width:7.5rem}
+#draft-align .align-help{font-size:.82rem;color:#455b54;margin:.2rem 0 .5rem}
+#draft-align-list{display:flex;flex-wrap:wrap;gap:.3rem .8rem;margin:.4rem 0 .2rem;max-height:11rem;overflow:auto;border:1px solid var(--border);border-radius:7px;padding:.5rem .6rem;background:#f7f9f4}
+#draft-align-list label{flex-direction:row;align-items:center;gap:.35rem;font-size:.82rem;max-width:100%}
+#draft-align-list input[type=checkbox]{width:auto}
+#draft-align-result{font-size:.84rem;color:#5e3819;margin:.3rem 0 0}
 .file-action{position:relative;overflow:hidden;display:inline-flex}
 .file-action:focus-within{outline:3px solid #b46b0a;outline-offset:3px}
 .file-action input{position:absolute;inset:0;opacity:0;width:100%;cursor:pointer}

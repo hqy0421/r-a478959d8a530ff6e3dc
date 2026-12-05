@@ -1,7 +1,8 @@
 export const storageKey = "storyroute:workspace:1";
 
-export function routeClaim(legId, stopId) {
-  return legId + "/" + stopId;
+// 已听认领以“楼层/路段/讲解点”为键：同一投影坐标上不同楼层的讲解各自保留记录。
+export function routeClaim(legId, stopId, floorId = "") {
+  return (floorId ? floorId + "/" : "") + legId + "/" + stopId;
 }
 
 export class Journal {
@@ -9,18 +10,19 @@ export class Journal {
     this.runId = runId;
     this.events = structuredClone(events);
     this.claims = new Set(
-      this.events.filter(event => event.kind === "cue").map(event => routeClaim(event.legId, event.stopId)),
+      this.events.filter(event => event.kind === "cue")
+        .map(event => routeClaim(event.legId, event.stopId, event.floorId ?? "")),
     );
   }
 
-  claimed(legId, stopId) {
-    return this.claims.has(routeClaim(legId, stopId));
+  claimed(legId, stopId, floorId = "") {
+    return this.claims.has(routeClaim(legId, stopId, floorId));
   }
 
   append(kind, details) {
     const event = { ...details, kind, runId: this.runId, number: this.events.length + 1 };
     this.events.push(event);
-    if (kind === "cue") this.claims.add(routeClaim(details.legId, details.stopId));
+    if (kind === "cue") this.claims.add(routeClaim(details.legId, details.stopId, details.floorId ?? ""));
     return event;
   }
 

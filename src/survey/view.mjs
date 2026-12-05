@@ -103,8 +103,8 @@ export function mountSurvey(area, getContext) {
       sections.push(table(["路段", "沿线", "偏距", "方向"], info.measurements.map(item => [
         item.title, number(item.along), number(item.offset), item.side,
       ]), "投影到中心线"));
-      sections.push(table(["讲解点", "路段", "与围栏边界距离"], info.stops.map(item => [
-        item.title, pack.legs.find(leg => leg.id === item.legId).title,
+      sections.push(table(["讲解点", "楼层", "路段", "与围栏边界距离"], info.stops.map(item => [
+        item.title, item.floorTitle ?? "—", pack.legs.find(leg => leg.id === item.legId).title,
         item.clearance <= 0 ? `内 ${number(-item.clearance)}` : `外 ${number(item.clearance)}`,
       ]), "测点与讲解围栏"));
     }

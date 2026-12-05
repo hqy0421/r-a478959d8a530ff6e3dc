@@ -1,4 +1,13 @@
 import { distance, inMap, projectSegment } from "../site/geometry.mjs";
+import {
+  alignStopBatch, coordinateGroups, floorById, floorGroupsAt, floorTitleOf, hasExplicitFloors,
+  judgeFloorReport, judgeLocationReport, packFloors, resolveFloor, resolveLocationFloor, stopFloorId,
+} from "../site/floor.mjs";
+
+export {
+  alignStopBatch, coordinateGroups, floorById, floorGroupsAt, floorTitleOf, hasExplicitFloors,
+  judgeFloorReport, judgeLocationReport, packFloors, resolveFloor, resolveLocationFloor, stopFloorId,
+};
 import { resolveTrack } from "../walk/media.mjs";
 
 const cue = (caption, duration, tone) => ({ caption, duration, tone });
@@ -57,13 +66,37 @@ const glasshouse = {
   ...pier,
   id: "glasshouse",
   title: "回声温室",
-  layers: [{ id: "visitor", title: "温室地图", land: "#efe9db", grid: "#ded1b4", ink: "#88673c" }],
+  layers: [
+    { id: "visitor", title: "温室地图", land: "#efe9db", grid: "#ded1b4", ink: "#88673c" },
+    { id: "survey", title: "测绘底图", land: "#e6eef0", grid: "#c2d5dc", ink: "#3f6170" },
+  ],
+  // 楼层是独立于底图的维度：两层共用同一套平面坐标，换底图不换楼层。
+  floors: [
+    { id: "ground", title: "首层" },
+    { id: "gallery", title: "二层回廊" },
+  ],
   places: [place("gate", "暖房门", 11, 31), place("junction", "种子屋", 67, 31)],
   legs: [leg("arrival", "种子步道", "gate", "junction")],
-  entries: [{ id: "front", title: "暖房门 · 正向", legId: "arrival", direction: 1 }],
+  entries: [
+    { id: "front", title: "暖房门 · 首层正向", legId: "arrival", direction: 1, floorId: "ground" },
+    { id: "gallery-front", title: "回廊入口 · 二层正向", legId: "arrival", direction: 1, floorId: "gallery" },
+  ],
   branches: [],
-  stops: [{ id: "waterline", legId: "arrival", title: "种子架", center: { x: 34, y: 31 }, radius: 7,
-    tracks: bilingual("架上是供辨识的合成种子模型。", "The shelf contains models for identifying seeds.", 13, 330) }],
+  stops: [
+    { id: "waterline", legId: "arrival", floorId: "ground", title: "种子架", center: { x: 34, y: 31 }, radius: 7,
+      tracks: bilingual("架上是供辨识的合成种子模型。", "The shelf contains models for identifying seeds.", 13, 330) },
+    { id: "fern-bed", legId: "arrival", floorId: "ground", title: "蕨类温床", center: { x: 47, y: 31 }, radius: 6,
+      tracks: bilingual("温床上的蕨类按湿度分区摆放。", "The fern beds are zoned by humidity.", 16, 480) },
+    { id: "echo-wall", legId: "arrival", floorId: "ground", title: "回声墙", center: { x: 58, y: 31 }, radius: 6,
+      tracks: bilingual("对着墙面轻声说话，能听到层层回声。", "Speak softly to the wall and hear layered echoes.", 19, 560) },
+    // 回廊讲解与首层点位共用平面投影坐标，仅以 floorId 区分可听楼层。
+    { id: "gallery-seed", legId: "arrival", floorId: "gallery", title: "回廊 · 种子标本", center: { x: 34, y: 31 }, radius: 7,
+      tracks: bilingual("从回廊俯视，种子架的排列像一条坐标刻度。", "From the gallery the seed shelf lines up like a coordinate scale.", 15, 690) },
+    { id: "gallery-fern", legId: "arrival", floorId: "gallery", title: "回廊 · 俯看蕨床", center: { x: 47, y: 31 }, radius: 6,
+      tracks: bilingual("回廊正对蕨类温床，可以看到喷雾管线。", "The gallery overlooks the fern beds and their misting lines.", 14, 760) },
+    { id: "gallery-echo", legId: "arrival", floorId: "gallery", title: "回廊 · 回声平台", center: { x: 58, y: 31 }, radius: 6,
+      tracks: bilingual("回廊尽头的回声平台与首层回声墙共用投影位置。", "The gallery echo platform shares its projected spot with the ground-floor echo wall.", 20, 830) },
+  ],
 };
 
 export const builtinPacks = new Map([pier, glasshouse].map(pack => [pack.id, pack]));
@@ -115,6 +148,19 @@ export function validatePack(pack) {
   for (const layer of layers.values()) {
     if (![layer.land, layer.grid, layer.ink].every(color)) throw new Error("地图颜色无效");
   }
+  // 楼层目录可选：旧的单层展览包不带 floors，走览时按唯一单层处理。
+  let floors = null;
+  if (Array.isArray(pack.floors)) {
+    if (pack.floors.length === 0) throw new Error("楼层目录不能为空");
+    floors = new Map();
+    for (const floor of pack.floors) {
+      if (!floor || typeof floor.id !== "string" || !floor.id.trim() || floor.id.length > 64 ||
+          !label(floor.title) || floors.has(floor.id)) {
+        throw new Error("楼层名称或编号无效");
+      }
+      floors.set(floor.id, floor);
+    }
+  }
   for (const point of places.values()) {
     if (!inMap(point, bounds)) throw new Error("地点超出地图");
   }
@@ -125,6 +171,9 @@ export function validatePack(pack) {
   }
   for (const entry of entries.values()) {
     if (!legs.has(entry.legId) || !direction(entry.direction)) throw new Error("入口缺少有效路段或方向");
+    if (entry.floorId !== undefined && (!floors || !floors.has(entry.floorId))) {
+      throw new Error("入口引用了不存在的楼层");
+    }
   }
   const branchKeys = new Set();
   if (!Array.isArray(pack.branches)) throw new Error("缺少岔口目录");
@@ -143,6 +192,9 @@ export function validatePack(pack) {
   for (const stop of stops.values()) {
     if (!legs.has(stop.legId) || !inMap(stop.center, bounds) ||
         !Number.isFinite(stop.radius) || stop.radius < 1 || stop.radius > 30) throw new Error("讲解点超界或缺少路段");
+    if (stop.floorId !== undefined && (!floors || !floors.has(stop.floorId))) {
+      throw new Error("讲解点引用了不存在的楼层");
+    }
     const segment = legs.get(stop.legId);
     if (projectSegment(stop.center, places.get(segment.from), places.get(segment.to)).distance > stop.radius) {
       throw new Error("讲解围栏没有覆盖所属路段");
